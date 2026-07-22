@@ -1,0 +1,885 @@
+html = r'''<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>좌표 찍기 형성평가</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    :root {
+      --panel-width: 310px;
+    }
+
+    html,
+    body {
+      width: 100%;
+      min-height: 100%;
+      margin: 0;
+      background: #f4f6f8;
+      font-family: Arial, "Noto Sans KR", sans-serif;
+      color: #111827;
+    }
+
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+
+    .app {
+      width: min(1180px, 96vw);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) var(--panel-width);
+      gap: 18px;
+      align-items: stretch;
+    }
+
+    .graph-card,
+    .side-panel {
+      background: #ffffff;
+      border: 1px solid #d9dee5;
+      border-radius: 16px;
+    }
+
+    .graph-card {
+      min-width: 0;
+      padding: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .canvas-wrap {
+      width: min(100%, 820px);
+      aspect-ratio: 1 / 1;
+      position: relative;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      background: #ffffff;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    .side-panel {
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .title {
+      margin: 0;
+      font-size: 22px;
+      line-height: 1.3;
+    }
+
+    .subtitle {
+      margin: 5px 0 0;
+      font-size: 14px;
+      color: #667085;
+      line-height: 1.5;
+    }
+
+    .question-box {
+      border: 1px solid #cfd6df;
+      border-radius: 14px;
+      padding: 16px;
+      background: #fafbfc;
+    }
+
+    .question-number {
+      font-size: 13px;
+      color: #667085;
+      margin-bottom: 6px;
+    }
+
+    .target {
+      font-family: "Times New Roman", Times, serif;
+      font-size: 34px;
+      font-weight: 700;
+      text-align: center;
+      margin: 5px 0 0;
+    }
+
+    .metric-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .metric {
+      border: 1px solid #d9dee5;
+      border-radius: 12px;
+      padding: 12px;
+      background: #ffffff;
+    }
+
+    .metric-label {
+      display: block;
+      font-size: 12px;
+      color: #667085;
+      margin-bottom: 5px;
+    }
+
+    .metric-value {
+      font-size: 24px;
+      font-weight: 700;
+    }
+
+    .timer-track {
+      width: 100%;
+      height: 10px;
+      background: #e7ebf0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 10px;
+    }
+
+    .timer-bar {
+      width: 100%;
+      height: 100%;
+      background: #111827;
+      transition: width 0.1s linear;
+    }
+
+    .status {
+      min-height: 54px;
+      border-radius: 12px;
+      padding: 13px 14px;
+      background: #eef2f6;
+      line-height: 1.45;
+      font-size: 14px;
+    }
+
+    .status.correct {
+      background: #eaf7ee;
+      color: #176b35;
+    }
+
+    .status.wrong {
+      background: #fff0f0;
+      color: #a11b1b;
+    }
+
+    .status.timeout {
+      background: #fff7e6;
+      color: #8a5500;
+    }
+
+    .button-row {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      margin-top: auto;
+    }
+
+    button {
+      border: 0;
+      border-radius: 12px;
+      padding: 13px 16px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .primary {
+      background: #111827;
+      color: #ffffff;
+    }
+
+    .secondary {
+      background: #e9edf2;
+      color: #111827;
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.55;
+    }
+
+    .ranking-note {
+      font-size: 12px;
+      color: #667085;
+      line-height: 1.45;
+      margin: 0;
+    }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(17, 24, 39, 0.58);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 10;
+    }
+
+    .overlay.show {
+      display: flex;
+    }
+
+    .modal {
+      width: min(440px, 94vw);
+      background: #ffffff;
+      border-radius: 18px;
+      padding: 24px;
+      text-align: center;
+      border: 1px solid #d9dee5;
+    }
+
+    .modal h2 {
+      margin: 0 0 10px;
+      font-size: 24px;
+    }
+
+    .modal p {
+      margin: 0 0 18px;
+      line-height: 1.6;
+      color: #475467;
+    }
+
+    .result-score {
+      font-size: 38px;
+      font-weight: 800;
+      margin: 10px 0;
+    }
+
+    .rank-board {
+      margin: 16px 0;
+      padding: 0;
+      list-style: none;
+      border: 1px solid #d9dee5;
+      border-radius: 12px;
+      overflow: hidden;
+      text-align: left;
+    }
+
+    .rank-board li {
+      display: grid;
+      grid-template-columns: 44px 1fr auto;
+      gap: 8px;
+      padding: 10px 12px;
+      border-bottom: 1px solid #e7ebf0;
+      font-size: 14px;
+    }
+
+    .rank-board li:last-child {
+      border-bottom: 0;
+    }
+
+    @media (max-width: 900px) {
+      body {
+        align-items: flex-start;
+      }
+
+      .app {
+        grid-template-columns: 1fr;
+      }
+
+      .side-panel {
+        order: -1;
+      }
+
+      .metric-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    @media (max-width: 560px) {
+      body {
+        padding: 8px;
+      }
+
+      .graph-card,
+      .side-panel {
+        border-radius: 12px;
+      }
+
+      .side-panel {
+        padding: 14px;
+      }
+
+      .metric-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .metric:last-child {
+        grid-column: 1 / -1;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <section class="graph-card">
+      <div class="canvas-wrap">
+        <canvas
+          id="coordinateCanvas"
+          aria-label="좌표를 클릭하여 답하는 좌표평면"
+        ></canvas>
+      </div>
+    </section>
+
+    <aside class="side-panel">
+      <header>
+        <h1 class="title">좌표 찍기 형성평가</h1>
+        <p class="subtitle">
+          제시된 좌표를 좌표평면에서 클릭하세요. 한 문항의 제한시간은 10초입니다.
+        </p>
+      </header>
+
+      <section class="question-box">
+        <div class="question-number" id="questionNumber">시작 전</div>
+        <div class="target" id="targetCoordinate">(?, ?)</div>
+      </section>
+
+      <section class="metric-grid">
+        <div class="metric">
+          <span class="metric-label">남은 시간</span>
+          <span class="metric-value" id="timeLeft">10.0</span>
+          <div class="timer-track">
+            <div class="timer-bar" id="timerBar"></div>
+          </div>
+        </div>
+
+        <div class="metric">
+          <span class="metric-label">정답 수</span>
+          <span class="metric-value" id="correctCount">0</span>
+        </div>
+
+        <div class="metric">
+          <span class="metric-label">누적 점수</span>
+          <span class="metric-value" id="score">0.0</span>
+        </div>
+      </section>
+
+      <div class="status" id="status">
+        시작 버튼을 누르면 평가가 시작됩니다.
+      </div>
+
+      <p class="ranking-note">
+        순위 점수는 각 문항을 맞힌 순간의 남은 시간을 모두 더해 계산합니다.
+        빠르게 정확히 찍을수록 높은 점수를 얻습니다.
+      </p>
+
+      <div class="button-row">
+        <button class="primary" id="startButton" type="button">평가 시작</button>
+        <button class="secondary" id="resetButton" type="button">처음부터 다시</button>
+      </div>
+    </aside>
+  </main>
+
+  <div class="overlay" id="resultOverlay" role="dialog" aria-modal="true">
+    <div class="modal">
+      <h2>평가 완료</h2>
+      <p id="resultSummary"></p>
+      <div class="result-score" id="finalScore">0.0점</div>
+
+      <ol class="rank-board" id="rankBoard"></ol>
+
+      <button class="primary" id="restartButton" type="button">다시 도전하기</button>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("coordinateCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const questionNumber = document.getElementById("questionNumber");
+    const targetCoordinate = document.getElementById("targetCoordinate");
+    const timeLeftElement = document.getElementById("timeLeft");
+    const timerBar = document.getElementById("timerBar");
+    const correctCountElement = document.getElementById("correctCount");
+    const scoreElement = document.getElementById("score");
+    const statusElement = document.getElementById("status");
+    const startButton = document.getElementById("startButton");
+    const resetButton = document.getElementById("resetButton");
+    const resultOverlay = document.getElementById("resultOverlay");
+    const resultSummary = document.getElementById("resultSummary");
+    const finalScore = document.getElementById("finalScore");
+    const rankBoard = document.getElementById("rankBoard");
+    const restartButton = document.getElementById("restartButton");
+
+    const MIN = -10;
+    const MAX = 10;
+    const RANGE = MAX - MIN;
+    const QUESTION_COUNT = 10;
+    const TIME_LIMIT = 10;
+
+    let questions = [];
+    let currentQuestionIndex = 0;
+    let correctCount = 0;
+    let accumulatedTime = 0;
+    let timeRemaining = TIME_LIMIT;
+    let timerId = null;
+    let questionStartedAt = 0;
+    let gameStarted = false;
+    let acceptingInput = false;
+    let lastWrongPoint = null;
+    let lastCorrectPoint = null;
+
+    const rankingNames = ["번개손", "좌표왕", "그래프마스터", "정확한손", "도전자"];
+
+    function createQuestions() {
+      const pool = [];
+
+      for (let x = -9; x <= 9; x++) {
+        for (let y = -9; y <= 9; y++) {
+          if (x === 0 && y === 0) continue;
+          pool.push({ x, y });
+        }
+      }
+
+      for (let i = pool.length - 1; i > 0; i--) {
+        const randomIndex = Math.floor(Math.random() * (i + 1));
+        [pool[i], pool[randomIndex]] = [pool[randomIndex], pool[i]];
+      }
+
+      return pool.slice(0, QUESTION_COUNT);
+    }
+
+    function drawCoordinatePlane() {
+      const rect = canvas.getBoundingClientRect();
+      const size = Math.min(rect.width, rect.height);
+      const dpr = window.devicePixelRatio || 1;
+
+      canvas.width = Math.round(size * dpr);
+      canvas.height = Math.round(size * dpr);
+
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, size, size);
+
+      const outerPadding = 34;
+      const graphLeft = outerPadding;
+      const graphTop = outerPadding;
+      const graphSize = size - outerPadding * 2;
+      const unit = graphSize / RANGE;
+
+      const toX = (x) => graphLeft + (x - MIN) * unit;
+      const toY = (y) => graphTop + (MAX - y) * unit;
+
+      const originX = toX(0);
+      const originY = toY(0);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, size, size);
+
+      // 격자
+      ctx.save();
+      ctx.strokeStyle = "#dddddd";
+      ctx.lineWidth = 1;
+
+      for (let value = MIN; value <= MAX; value++) {
+        const x = toX(value);
+        const y = toY(value);
+
+        ctx.beginPath();
+        ctx.moveTo(x, graphTop);
+        ctx.lineTo(x, graphTop + graphSize);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(graphLeft, y);
+        ctx.lineTo(graphLeft + graphSize, y);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+
+      // 축
+      ctx.save();
+      ctx.strokeStyle = "#000000";
+      ctx.fillStyle = "#000000";
+      ctx.lineWidth = 2.8;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+
+      const arrowLength = 12;
+      const arrowHalfWidth = 6;
+
+      // x축
+      ctx.beginPath();
+      ctx.moveTo(graphLeft, originY);
+      ctx.lineTo(graphLeft + graphSize + 9, originY);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(graphLeft + graphSize + 14, originY);
+      ctx.lineTo(graphLeft + graphSize + 14 - arrowLength, originY - arrowHalfWidth);
+      ctx.lineTo(graphLeft + graphSize + 14 - arrowLength, originY + arrowHalfWidth);
+      ctx.closePath();
+      ctx.fill();
+
+      // y축
+      ctx.beginPath();
+      ctx.moveTo(originX, graphTop + graphSize);
+      ctx.lineTo(originX, graphTop - 9);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(originX, graphTop - 14);
+      ctx.lineTo(originX - arrowHalfWidth, graphTop - 14 + arrowLength);
+      ctx.lineTo(originX + arrowHalfWidth, graphTop - 14 + arrowLength);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.restore();
+
+      const fontSize = Math.max(11, Math.min(14, unit * 0.42));
+      const numberGap = Math.max(6, unit * 0.18);
+
+      ctx.fillStyle = "#000000";
+      ctx.font = `${fontSize}px Arial, sans-serif`;
+
+      // x축 숫자
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+
+      for (let value = -9; value <= 9; value++) {
+        if (value === 0) continue;
+        ctx.fillText(String(value), toX(value), originY + numberGap);
+      }
+
+      // y축 숫자
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+
+      for (let value = -9; value <= 9; value++) {
+        if (value === 0) continue;
+        ctx.fillText(String(value), originX - numberGap, toY(value));
+      }
+
+      // 원점 O
+      ctx.font = `${Math.max(14, fontSize + 2)}px "Times New Roman", Times, serif`;
+      ctx.textAlign = "right";
+      ctx.textBaseline = "top";
+      ctx.fillText("O", originX - numberGap, originY + numberGap);
+
+      // 축 이름
+      ctx.font = `italic ${Math.max(17, fontSize + 4)}px "Times New Roman", Times, serif`;
+
+      ctx.textAlign = "right";
+      ctx.textBaseline = "top";
+      ctx.fillText("x", graphLeft + graphSize + 13, originY + 10);
+
+      ctx.textAlign = "right";
+      ctx.textBaseline = "bottom";
+      ctx.fillText("y", originX - 9, graphTop - 9);
+
+      // 오답 점
+      if (lastWrongPoint) {
+        drawPoint(toX(lastWrongPoint.x), toY(lastWrongPoint.y), "#d92d20", unit, false);
+      }
+
+      // 정답 점
+      if (lastCorrectPoint) {
+        drawPoint(toX(lastCorrectPoint.x), toY(lastCorrectPoint.y), "#16794b", unit, true);
+      }
+
+      canvas.dataset.graphLeft = graphLeft;
+      canvas.dataset.graphTop = graphTop;
+      canvas.dataset.graphSize = graphSize;
+      canvas.dataset.unit = unit;
+    }
+
+    function drawPoint(x, y, color, unit, isCorrect) {
+      ctx.save();
+
+      ctx.fillStyle = color;
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
+
+      ctx.beginPath();
+      ctx.arc(x, y, Math.max(5, unit * 0.18), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      if (isCorrect) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(x, y, Math.max(9, unit * 0.3), 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    function startGame() {
+      clearInterval(timerId);
+
+      questions = createQuestions();
+      currentQuestionIndex = 0;
+      correctCount = 0;
+      accumulatedTime = 0;
+      gameStarted = true;
+      acceptingInput = false;
+      lastWrongPoint = null;
+      lastCorrectPoint = null;
+
+      correctCountElement.textContent = "0";
+      scoreElement.textContent = "0.0";
+      resultOverlay.classList.remove("show");
+      startButton.disabled = true;
+
+      showQuestion();
+    }
+
+    function showQuestion() {
+      if (currentQuestionIndex >= QUESTION_COUNT) {
+        finishGame();
+        return;
+      }
+
+      const question = questions[currentQuestionIndex];
+
+      questionNumber.textContent =
+        `${currentQuestionIndex + 1} / ${QUESTION_COUNT} 문항`;
+
+      targetCoordinate.textContent = `(${question.x}, ${question.y})`;
+
+      lastWrongPoint = null;
+      lastCorrectPoint = null;
+      drawCoordinatePlane();
+
+      statusElement.className = "status";
+      statusElement.textContent = "제시된 좌표의 격자점을 클릭하세요.";
+
+      timeRemaining = TIME_LIMIT;
+      updateTimerDisplay();
+      questionStartedAt = performance.now();
+      acceptingInput = true;
+
+      clearInterval(timerId);
+      timerId = setInterval(updateTimer, 50);
+    }
+
+    function updateTimer() {
+      const elapsed = (performance.now() - questionStartedAt) / 1000;
+      timeRemaining = Math.max(0, TIME_LIMIT - elapsed);
+      updateTimerDisplay();
+
+      if (timeRemaining <= 0) {
+        handleTimeout();
+      }
+    }
+
+    function updateTimerDisplay() {
+      timeLeftElement.textContent = timeRemaining.toFixed(1);
+      timerBar.style.width = `${(timeRemaining / TIME_LIMIT) * 100}%`;
+    }
+
+    function handleTimeout() {
+      if (!acceptingInput) return;
+
+      acceptingInput = false;
+      clearInterval(timerId);
+
+      const answer = questions[currentQuestionIndex];
+
+      lastCorrectPoint = { x: answer.x, y: answer.y };
+      drawCoordinatePlane();
+
+      statusElement.className = "status timeout";
+      statusElement.textContent =
+        `시간이 끝났습니다. 정답은 (${answer.x}, ${answer.y})입니다.`;
+
+      setTimeout(() => {
+        currentQuestionIndex++;
+        showQuestion();
+      }, 1200);
+    }
+
+    function handleCanvasClick(event) {
+      if (!gameStarted || !acceptingInput) return;
+
+      const rect = canvas.getBoundingClientRect();
+      const graphLeft = Number(canvas.dataset.graphLeft);
+      const graphTop = Number(canvas.dataset.graphTop);
+      const graphSize = Number(canvas.dataset.graphSize);
+      const unit = Number(canvas.dataset.unit);
+
+      const localX = event.clientX - rect.left;
+      const localY = event.clientY - rect.top;
+
+      if (
+        localX < graphLeft ||
+        localX > graphLeft + graphSize ||
+        localY < graphTop ||
+        localY > graphTop + graphSize
+      ) {
+        return;
+      }
+
+      const x = Math.round((localX - graphLeft) / unit + MIN);
+      const y = Math.round(MAX - (localY - graphTop) / unit);
+
+      const answer = questions[currentQuestionIndex];
+
+      if (x === answer.x && y === answer.y) {
+        handleCorrectAnswer(x, y);
+      } else {
+        handleWrongAnswer(x, y);
+      }
+    }
+
+    function handleCorrectAnswer(x, y) {
+      acceptingInput = false;
+      clearInterval(timerId);
+
+      accumulatedTime += timeRemaining;
+      correctCount++;
+
+      lastWrongPoint = null;
+      lastCorrectPoint = { x, y };
+      drawCoordinatePlane();
+
+      correctCountElement.textContent = String(correctCount);
+      scoreElement.textContent = accumulatedTime.toFixed(1);
+
+      statusElement.className = "status correct";
+      statusElement.textContent =
+        `정답입니다! 남은 시간 ${timeRemaining.toFixed(1)}초가 점수에 추가되었습니다.`;
+
+      setTimeout(() => {
+        currentQuestionIndex++;
+        showQuestion();
+      }, 700);
+    }
+
+    function handleWrongAnswer(x, y) {
+      lastWrongPoint = { x, y };
+      lastCorrectPoint = null;
+      drawCoordinatePlane();
+
+      statusElement.className = "status wrong";
+      statusElement.textContent =
+        `(${x}, ${y})는 정답이 아닙니다. 빨간 점을 확인하고 다시 찍어 보세요.`;
+
+      window.setTimeout(() => {
+        if (acceptingInput) {
+          statusElement.className = "status";
+          statusElement.textContent = "다시 시도하세요. 타이머는 계속 진행됩니다.";
+        }
+      }, 900);
+    }
+
+    function finishGame() {
+      gameStarted = false;
+      acceptingInput = false;
+      clearInterval(timerId);
+      startButton.disabled = false;
+
+      const maxScore = QUESTION_COUNT * TIME_LIMIT;
+      const percentage = Math.round((accumulatedTime / maxScore) * 100);
+
+      resultSummary.textContent =
+        `${QUESTION_COUNT}문항 중 ${correctCount}문항을 맞혔습니다. ` +
+        `누적 남은 시간 점수는 ${accumulatedTime.toFixed(1)}초입니다.`;
+
+      finalScore.textContent = `${accumulatedTime.toFixed(1)}점`;
+
+      renderRanking(accumulatedTime);
+
+      resultOverlay.classList.add("show");
+
+      statusElement.className = "status correct";
+      statusElement.textContent =
+        `평가가 끝났습니다. 속도 점수 달성률: ${percentage}%`;
+    }
+
+    function renderRanking(playerScore) {
+      const sampleScores = [
+        Math.min(99.9, playerScore + 15.4),
+        Math.min(95.0, playerScore + 7.2),
+        Math.max(0, playerScore - 4.8),
+        Math.max(0, playerScore - 12.5),
+        Math.max(0, playerScore - 21.3)
+      ];
+
+      const ranking = [
+        { name: "나", score: playerScore, isPlayer: true },
+        ...rankingNames.map((name, index) => ({
+          name,
+          score: sampleScores[index],
+          isPlayer: false
+        }))
+      ]
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 5);
+
+      rankBoard.innerHTML = "";
+
+      ranking.forEach((entry, index) => {
+        const item = document.createElement("li");
+
+        if (entry.isPlayer) {
+          item.style.fontWeight = "700";
+          item.style.background = "#f2f4f7";
+        }
+
+        item.innerHTML = `
+          <span>${index + 1}위</span>
+          <span>${entry.name}</span>
+          <span>${entry.score.toFixed(1)}점</span>
+        `;
+
+        rankBoard.appendChild(item);
+      });
+    }
+
+    function resetGame() {
+      clearInterval(timerId);
+
+      gameStarted = false;
+      acceptingInput = false;
+      currentQuestionIndex = 0;
+      correctCount = 0;
+      accumulatedTime = 0;
+      timeRemaining = TIME_LIMIT;
+      lastWrongPoint = null;
+      lastCorrectPoint = null;
+
+      questionNumber.textContent = "시작 전";
+      targetCoordinate.textContent = "(?, ?)";
+      timeLeftElement.textContent = "10.0";
+      timerBar.style.width = "100%";
+      correctCountElement.textContent = "0";
+      scoreElement.textContent = "0.0";
+
+      statusElement.className = "status";
+      statusElement.textContent = "시작 버튼을 누르면 평가가 시작됩니다.";
+
+      startButton.disabled = false;
+      resultOverlay.classList.remove("show");
+
+      drawCoordinatePlane();
+    }
+
+    canvas.addEventListener("click", handleCanvasClick);
+    startButton.addEventListener("click", startGame);
+    resetButton.addEventListener("click", resetGame);
+    restartButton.addEventListener("click", startGame);
+
+    window.addEventListener("resize", drawCoordinatePlane);
+
+    drawCoordinatePlane();
+  </script>
+</body>
+</html>
+'''
+
+path = "/mnt/data/coordinate-point-assessment.html"
+with open(path, "w", encoding="utf-8") as f:
+    f.write(html)
+
+print(path)
